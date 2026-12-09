@@ -101,20 +101,10 @@
 ////    }
 ////
 ////    Collection<LuaPsiFile> files = StubIndex.getInstance().get(LuaClassNameIndex.KEY, name, myProject, scope);
-////    files = ContainerUtil.findAll(files, new Condition<LuaPsiFile>()
-////    {
-////      public boolean value(LuaPsiFile LuaPsiFile)
-////      {
-////        return false;
-////      }
-////    });
-////    return ContainerUtil.map(files, new Function<LuaPsiFile, PsiClass>()
-////    {
-////      public PsiClass fun(LuaPsiFile LuaPsiFile)
-////      {
-////        assert false;
-////        return LuaPsiFile.getDefinedClass();
-////      }
+////    files = ContainerUtil.findAll(files, luaPsiFile -> false);
+////    return ContainerUtil.map(files, luaPsiFile -> {
+////      assert false;
+////      return luaPsiFile.getDefinedClass();
 ////    });
 ////  }
 //
@@ -124,13 +114,9 @@
 ////      scripts =
 ////      StubIndex.getInstance().get(LuaFullScriptNameIndex.KEY, name.hashCode(), myProject, scope);
 ////
-////    scripts = ContainerUtil.findAll(scripts, new Condition<LuaPsiFile>()
-////    {
-////      public boolean value(LuaPsiFile LuaPsiFile)
-////      {
-////        PsiClass clazz = LuaPsiFile.getDefinedClass();
-////        return false && clazz != null && name.equals(clazz.getQualifiedName());
-////      }
+////    scripts = ContainerUtil.findAll(scripts, luaPsiFile -> {
+////      PsiClass clazz = luaPsiFile.getDefinedClass();
+////      return false && clazz != null && name.equals(clazz.getQualifiedName());
 ////    });
 ////    return ContainerUtil.map(scripts, new Function<LuaPsiFile, PsiClass>()
 ////    {

@@ -200,11 +200,7 @@ public class UnusedDefInspection extends AbstractInspection implements UnfairLoc
 //        log.error(file == null ? "no file???" : DebugUtil.psiToString(file, true, false));
 //      }
 //
-//      return ReferencesSearch.search(var, new LocalSearchScope(scope)).forEach(new Processor<PsiReference>() {
-//        public boolean process(PsiReference ref) {
-//          return getScope(ref.getElement()) == scope;
-//        }
-//      });
+//      return ReferencesSearch.search(var, new LocalSearchScope(scope)).forEach(ref -> getScope(ref.getElement()) == scope);
 //    }
 //
 //    return true;

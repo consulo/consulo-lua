@@ -30,8 +30,6 @@ import com.sylvanaar.idea.lua.lang.psi.symbols.LuaParameter;
 import com.sylvanaar.idea.lua.lang.psi.symbols.LuaSymbol;
 import com.sylvanaar.idea.lua.refactoring.LuaRefactoringUtil;
 import consulo.annotation.access.RequiredReadAction;
-import consulo.application.ApplicationManager;
-import consulo.application.util.function.Computable;
 import consulo.codeEditor.Editor;
 import consulo.codeEditor.EditorColors;
 import consulo.codeEditor.SelectionModel;
@@ -40,22 +38,23 @@ import consulo.dataContext.DataContext;
 import consulo.document.Document;
 import consulo.document.util.TextRange;
 import consulo.language.editor.highlight.HighlightManager;
-import consulo.language.editor.refactoring.RefactoringBundle;
 import consulo.language.editor.refactoring.action.RefactoringActionHandler;
 import consulo.language.editor.refactoring.introduce.IntroduceTargetChooser;
+import consulo.language.editor.refactoring.localize.RefactoringLocalize;
 import consulo.language.editor.refactoring.util.CommonRefactoringUtil;
 import consulo.language.psi.PsiDocumentManager;
 import consulo.language.psi.PsiElement;
 import consulo.language.psi.PsiFile;
 import consulo.language.psi.util.PsiTreeUtil;
+import consulo.localize.LocalizeValue;
 import consulo.project.Project;
+import consulo.ui.annotation.RequiredUIAccess;
 import consulo.undoRedo.CommandProcessor;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.Consumer;
 
 /**
  * @author Maxim.Medvedev
@@ -79,30 +78,31 @@ public abstract class LuaIntroduceHandlerBase<Settings extends LuaIntroduceSetti
     @Nullable
     public abstract LuaSymbol runRefactoring(LuaIntroduceContext context, Settings settings);
 
-    public static List<LuaExpression> collectExpressions(final PsiFile file, final Editor editor, final int offset) {
+    @RequiredReadAction
+    public static List<LuaExpression> collectExpressions(PsiFile file, Editor editor, int offset) {
         int correctedOffset = correctOffset(editor, offset);
-        final PsiElement elementAtCaret = file.findElementAt(correctedOffset);
-        final List<LuaExpression> expressions = new ArrayList<LuaExpression>();
+        PsiElement elementAtCaret = file.findElementAt(correctedOffset);
+        List<LuaExpression> expressions = new ArrayList<>();
 
         for (LuaExpression expression = PsiTreeUtil.getParentOfType(elementAtCaret, LuaExpression.class);
              expression != null;
              expression = PsiTreeUtil.getParentOfType(expression, LuaExpression.class)) {
-          if (expressions.contains(expression)) {
-            continue;
-          }
-          if (expressionIsNotCorrect(expression)) {
-            continue;
-          }
+            if (expressions.contains(expression)) {
+                continue;
+            }
+            if (expressionIsNotCorrect(expression)) {
+                continue;
+            }
 
             expressions.add(expression);
         }
         return expressions;
     }
 
-    private static boolean expressionIsNotCorrect(final LuaExpression expression) {
-        return expression instanceof LuaReferenceElement ||
-                expression instanceof LuaExpressionList || expression instanceof LuaIdentifierList;
-
+    private static boolean expressionIsNotCorrect(LuaExpression expression) {
+        return expression instanceof LuaReferenceElement
+            || expression instanceof LuaExpressionList
+            || expression instanceof LuaIdentifierList;
     }
 
     private static int correctOffset(Editor editor, int offset) {
@@ -131,45 +131,52 @@ public abstract class LuaIntroduceHandlerBase<Settings extends LuaIntroduceSetti
     }
 
     @Nullable
-    private static LuaSymbol findVariableAtCaret(final PsiFile file, final Editor editor, final int offset) {
-        final int correctOffset = correctOffset(editor, offset);
-        final PsiElement elementAtCaret = file.findElementAt(correctOffset);
-        final LuaSymbol variable = PsiTreeUtil.getParentOfType(elementAtCaret, LuaSymbol.class);
-      if (variable != null && variable.getTextRange().contains(correctOffset)) {
-        return variable;
-      }
+    @RequiredReadAction
+    private static LuaSymbol findVariableAtCaret(PsiFile file, Editor editor, int offset) {
+        int correctOffset = correctOffset(editor, offset);
+        PsiElement elementAtCaret = file.findElementAt(correctOffset);
+        LuaSymbol variable = PsiTreeUtil.getParentOfType(elementAtCaret, LuaSymbol.class);
+        if (variable != null && variable.getTextRange().contains(correctOffset)) {
+            return variable;
+        }
         return null;
     }
 
-    public void invoke(final @Nonnull Project project, final Editor editor, final PsiFile file, final @Nullable DataContext dataContext) {
-        final SelectionModel selectionModel = editor.getSelectionModel();
+    @Override
+    @RequiredUIAccess
+    public void invoke(@Nonnull Project project, Editor editor, PsiFile file, @Nullable DataContext dataContext) {
+        SelectionModel selectionModel = editor.getSelectionModel();
         if (!selectionModel.hasSelection()) {
-            final int offset = editor.getCaretModel().getOffset();
+            int offset = editor.getCaretModel().getOffset();
 
-            final List<LuaExpression> expressions = collectExpressions(file, editor, offset);
+            List<LuaExpression> expressions = collectExpressions(file, editor, offset);
             if (expressions.isEmpty()) {
-                final LuaSymbol variable = findVariableAtCaret(file, editor, offset);
+                LuaSymbol variable = findVariableAtCaret(file, editor, offset);
                 if (variable == null || variable instanceof LuaParameter) {
                     selectionModel.selectLineAtCaret();
                 }
                 else {
-                    final TextRange textRange = variable.getTextRange();
+                    TextRange textRange = variable.getTextRange();
                     selectionModel.setSelection(textRange.getStartOffset(), textRange.getEndOffset());
                 }
             }
             else if (expressions.size() == 1) {
-                final TextRange textRange = expressions.get(0).getTextRange();
+                TextRange textRange = expressions.get(0).getTextRange();
                 selectionModel.setSelection(textRange.getStartOffset(), textRange.getEndOffset());
             }
             else {
-                IntroduceTargetChooser.showChooser(editor, expressions,
-                        new Consumer<LuaExpression>() {
-                            public void accept(final LuaExpression selectedValue) {
-                                invoke(project, editor, file, selectedValue.getTextRange().getStartOffset(),
-                                        selectedValue.getTextRange().getEndOffset());
-                            }
-                        },
-                        LuaExpression -> LuaExpression.getText());
+                IntroduceTargetChooser.showChooser(
+                    editor,
+                    expressions,
+                    selectedValue -> invoke(
+                        project,
+                        editor,
+                        file,
+                        selectedValue.getTextRange().getStartOffset(),
+                        selectedValue.getTextRange().getEndOffset()
+                    ),
+                    PsiElement::getText
+                );
                 return;
             }
         }
@@ -177,60 +184,56 @@ public abstract class LuaIntroduceHandlerBase<Settings extends LuaIntroduceSetti
     }
 
     @Override
+    @RequiredUIAccess
     public void invoke(@Nonnull Project project, @Nonnull PsiElement[] elements, DataContext dataContext) {
         // Does nothing
     }
 
     public LuaIntroduceContext getContext(Project project, Editor editor, LuaExpression expression, @Nullable LuaSymbol variable) {
-        final PsiElement scope = findScope(expression, variable);
+        PsiElement scope = findScope(expression, variable);
 
         if (variable == null) {
-            final PsiElement[] occurences = findOccurences(expression, scope);
-            return new LuaIntroduceContext(project, editor, expression, occurences, scope, variable);
-
+            PsiElement[] occurrences = findOccurences(expression, scope);
+            return new LuaIntroduceContext(project, editor, expression, occurrences, scope, variable);
         }
         else {
-//      final List<PsiElement> list = Collections.synchronizedList(new ArrayList<PsiElement>());
-//      ReferencesSearch.search(variable, new LocalSearchScope(scope)).forEach(new Processor<PsiReference>() {
-//        @Override
-//        public boolean process(PsiReference psiReference) {
-//          final PsiElement element = psiReference.getElement();
-//          if (element != null) {
-//            list.add(element);
-//          }
-//          return true;
-//        }
-//      });
-            final PsiElement[] occurences = findOccurences(variable, scope);
-//      return new LuaIntroduceContext(project, editor, variable, list.toArray(new PsiElement[list.size()]), scope,
-//                                    variable);
-            return new LuaIntroduceContext(project, editor, variable, occurences, scope,
-                    variable);
+//          final List<PsiElement> list = Collections.synchronizedList(new ArrayList<PsiElement>());
+//          ReferencesSearch.search(variable, new LocalSearchScope(scope)).forEach(psiReference -> {
+//              final PsiElement element = psiReference.getElement();
+//              if (element != null) {
+//                  list.add(element);
+//              }
+//              return true;
+//          });
+            PsiElement[] occurrences = findOccurences(variable, scope);
+//          return new LuaIntroduceContext(project, editor, variable, list.toArray(new PsiElement[list.size()]), scope, variable);
+            return new LuaIntroduceContext(project, editor, variable, occurrences, scope, variable);
         }
     }
 
     protected PsiElement[] findOccurences(LuaExpression expression, PsiElement scope) {
-        final PsiElement expr = PsiUtil.skipParentheses(expression, false);
+        PsiElement expr = PsiUtil.skipParentheses(expression, false);
         assert expr != null;
-        final PsiElement[] occurrences = LuaRefactoringUtil.getExpressionOccurrences(expr, scope);
+        PsiElement[] occurrences = LuaRefactoringUtil.getExpressionOccurrences(expr, scope);
         if (occurrences == null || occurrences.length == 0) {
-            throw new LuaIntroduceRefactoringError("No occurances found");
+            throw new LuaIntroduceRefactoringError("No occurrences found");
         }
         return occurrences;
     }
 
-    private boolean invoke(final Project project, final Editor editor, PsiFile file, int startOffset, int endOffset) {
+    @RequiredUIAccess
+    private boolean invoke(Project project, Editor editor, PsiFile file, int startOffset, int endOffset) {
         try {
             PsiDocumentManager.getInstance(project).commitAllDocuments();
-            if (!(file instanceof LuaPsiFileBase)) {
+            if (!(file instanceof LuaPsiFile luaPsiFile)) {
                 throw new LuaIntroduceRefactoringError("Only Lua files");
             }
             if (!CommonRefactoringUtil.checkReadOnlyStatus(project, file)) {
-                throw new LuaIntroduceRefactoringError("Read-only occurances found");
+                throw new LuaIntroduceRefactoringError("Read-only occurrences found");
             }
 
-            LuaExpression selectedExpr = findExpression((LuaPsiFileBase) file, startOffset, endOffset);
-            final LuaSymbol variable = findVariable((LuaPsiFile) file, startOffset, endOffset);
+            LuaExpression selectedExpr = findExpression(luaPsiFile, startOffset, endOffset);
+            LuaSymbol variable = findVariable(luaPsiFile, startOffset, endOffset);
             if (variable != null) {
                 checkVariable(variable);
             }
@@ -241,28 +244,29 @@ public abstract class LuaIntroduceHandlerBase<Settings extends LuaIntroduceSetti
                 throw new LuaIntroduceRefactoringError(null);
             }
 
-            final LuaIntroduceContext context = getContext(project, editor, selectedExpr, variable);
+            LuaIntroduceContext context = getContext(project, editor, selectedExpr, variable);
             checkOccurrences(context.occurrences);
-            final Settings settings = showDialog(context);
-          if (settings == null) {
-            return false;
-          }
+            Settings settings = showDialog(context);
+            if (settings == null) {
+                return false;
+            }
 
-            CommandProcessor.getInstance().executeCommand(context.project, new Runnable() {
-                public void run() {
-                    ApplicationManager.getApplication().runWriteAction(new Computable<LuaSymbol>() {
-                        public LuaSymbol compute() {
-                            return runRefactoring(context, settings);
-                        }
-                    });
-                }
-            }, getRefactoringName(), null);
+            CommandProcessor.getInstance().newCommand()
+                .project(context.project)
+                .name(LocalizeValue.of(getRefactoringName()))
+                .inWriteAction()
+                .run(() -> runRefactoring(context, settings));
 
             return true;
         }
         catch (LuaIntroduceRefactoringError e) {
-            CommonRefactoringUtil
-                    .showErrorHint(project, editor, RefactoringBundle.getCannotRefactorMessage(e.getMessage()), getRefactoringName(), getHelpID());
+            CommonRefactoringUtil.showErrorHint(
+                project,
+                editor,
+                RefactoringLocalize.cannotPerformRefactoringWithReason(e.getMessage()).get(),
+                getRefactoringName(),
+                getHelpID()
+            );
             return false;
         }
     }
@@ -271,12 +275,12 @@ public abstract class LuaIntroduceHandlerBase<Settings extends LuaIntroduceSetti
     private static LuaSymbol findVariable(LuaPsiFile file, int startOffset, int endOffset) {
         LuaSymbol var = LuaRefactoringUtil.findElementInRange(file, startOffset, endOffset, LuaSymbol.class);
         if (var == null) {
-            final LuaDeclarationStatement variableDeclaration =
-                    LuaRefactoringUtil.findElementInRange(file, startOffset, endOffset, LuaDeclarationStatement.class);
-          if (variableDeclaration == null) {
-            return null;
-          }
-            final LuaSymbol[] variables = variableDeclaration.getDefinedSymbols();
+            LuaDeclarationStatement variableDeclaration =
+                LuaRefactoringUtil.findElementInRange(file, startOffset, endOffset, LuaDeclarationStatement.class);
+            if (variableDeclaration == null) {
+                return null;
+            }
+            LuaSymbol[] variables = variableDeclaration.getDefinedSymbols();
             if (variables.length == 1) {
                 var = variables[0];
             }
@@ -290,9 +294,9 @@ public abstract class LuaIntroduceHandlerBase<Settings extends LuaIntroduceSetti
     @Nullable
     public static LuaExpression findExpression(LuaPsiFileBase file, int startOffset, int endOffset) {
         LuaExpression selectedExpr = LuaRefactoringUtil.findElementInRange(file, startOffset, endOffset, LuaExpression.class);
-      if (selectedExpr == null) {
-        return null;
-      }
+        if (selectedExpr == null) {
+            return null;
+        }
 //    PsiType type = selectedExpr.getType();
 //    if (type != null) type = TypeConversionUtil.erasure(type);
 //
@@ -311,12 +315,18 @@ public abstract class LuaIntroduceHandlerBase<Settings extends LuaIntroduceSetti
     @RequiredReadAction
     private Settings showDialog(LuaIntroduceContext context) {
         // Add occurrences highlighting
-        List<RangeHighlighter> highlighters = new ArrayList<RangeHighlighter>();
+        List<RangeHighlighter> highlighters = new ArrayList<>();
         HighlightManager highlightManager = null;
         if (context.editor != null) {
             highlightManager = HighlightManager.getInstance(context.project);
             if (context.occurrences.length > 1) {
-                highlightManager.addOccurrenceHighlights(context.editor, context.occurrences, EditorColors.SEARCH_RESULT_ATTRIBUTES, true, highlighters);
+                highlightManager.addOccurrenceHighlights(
+                    context.editor,
+                    context.occurrences,
+                    EditorColors.SEARCH_RESULT_ATTRIBUTES,
+                    true,
+                    highlighters
+                );
             }
         }
 
@@ -332,23 +342,23 @@ public abstract class LuaIntroduceHandlerBase<Settings extends LuaIntroduceSetti
             }
             return dialog.getSettings();
         }
-        else {
-            if (context.occurrences.length > 1) {
-//                WindowManager.getInstance().getStatusBar(context.project)
-//                        .setInfo("Press escape to remove highlighting");
-            }
+        else if (context.occurrences.length > 1) {
+//          WindowManager.getInstance().getStatusBar(context.project)
+//              .setInfo("Press escape to remove highlighting");
         }
         return null;
     }
 
     @Nullable
-    public static PsiElement findAnchor(LuaIntroduceContext context,
-                                        LuaIntroduceSettings settings,
-                                        PsiElement[] occurrences,
-                                        final PsiElement container) {
-      if (occurrences.length == 0) {
-        return null;
-      }
+    public static PsiElement findAnchor(
+        LuaIntroduceContext context,
+        LuaIntroduceSettings settings,
+        PsiElement[] occurrences,
+        PsiElement container
+    ) {
+        if (occurrences.length == 0) {
+            return null;
+        }
         PsiElement candidate;
         if (occurrences.length == 1 || !settings.replaceAllOccurrences()) {
             candidate = context.expression;
@@ -363,62 +373,57 @@ public abstract class LuaIntroduceHandlerBase<Settings extends LuaIntroduceSetti
         if (candidate == null) {
             return null;
         }
-        if ((container instanceof LuaWhileStatement) &&
-                candidate.equals(((LuaWhileStatement) container).getCondition())) {
+        if (container instanceof LuaWhileStatement whileStmt && candidate.equals(whileStmt.getCondition())) {
             return container;
         }
-        if ((container instanceof LuaIfThenStatement) &&
-                candidate.equals(((LuaIfThenStatement) container).getIfCondition())) {
+        if (container instanceof LuaIfThenStatement ifThenStmt && candidate.equals(ifThenStmt.getIfCondition())) {
             return container;
         }
-        if ((container instanceof LuaGenericForStatement) &&
-                candidate.equals(((LuaGenericForStatement) container).getInClause())) {
+        if (container instanceof LuaGenericForStatement forStmt && candidate.equals(forStmt.getInClause())) {
             return container;
         }
         return candidate;
     }
 
 //  protected static void deleteLocalVar(LuaIntroduceContext context) {
-//    final LuaSymbol resolved = GrIntroduceFieldHandler.resolveLocalVar(context);
-//    final PsiElement parent = resolved.getParent();
-//    if (parent instanceof GrTupleDeclaration) {
-//      if (((GrTupleDeclaration)parent).getVariables().length == 1) {
-//        parent.getParent().delete();
+//      LuaSymbol resolved = GrIntroduceFieldHandler.resolveLocalVar(context);
+//      PsiElement parent = resolved.getParent();
+//      if (parent instanceof GrTupleDeclaration tuple) {
+//          if (tuple.getVariables().length == 1) {
+//              parent.getParent().delete();
+//          }
+//          else {
+//              LuaExpression initializerLua = resolved.getInitializerLua();
+//              if (initializerLua != null) initializerLua.delete();
+//              resolved.delete();
+//          }
+//      }
+//      else if (((LuaSymbolDeclaration)parent).getVariables().length == 1) {
+//          parent.delete();
 //      }
 //      else {
-//        final LuaExpression initializerLua = resolved.getInitializerLua();
-//        if (initializerLua != null) initializerLua.delete();
-//        resolved.delete();
+//          resolved.delete();
 //      }
-//    }
-//    else {
-//      if (((LuaSymbolDeclaration)parent).getVariables().length == 1) {
-//        parent.delete();
-//      }
-//      else {
-//        resolved.delete();
-//      }
-//    }
 //  }
 
+    @RequiredReadAction
     protected static LuaSymbol resolveLocalVar(LuaIntroduceContext context) {
-      if (context.var != null) {
-        return context.var;
-      }
+        if (context.var != null) {
+            return context.var;
+        }
         return (LuaSymbol) ((LuaReferenceElement) context.expression).resolve();
     }
 
-    //  public static boolean hasLhs(final PsiElement[] occurrences) {
-//    for (PsiElement element : occurrences) {
-//      if (element instanceof GrReferenceExpression) {
-//        if (PsiUtil.isLValue((LuaPsiElement)element)) return true;
-//        if (ControlFlowUtils.isIncOrDecOperand((GrReferenceExpression)element)) return true;
+//  public static boolean hasLhs(final PsiElement[] occurrences) {
+//      for (PsiElement element : occurrences) {
+//          if (element instanceof GrReferenceExpression ref) {
+//              if (PsiUtil.isLValue(ref)) return true;
+//              if (ControlFlowUtils.isIncOrDecOperand(ref)) return true;
+//          }
 //      }
-//    }
-//    return false;
+//      return false;
 //  }
-//
-//
+
     public interface Validator {
         boolean isOK(LuaIntroduceDialog dialog);
     }

@@ -13,10 +13,8 @@
  *   See the License for the specific language governing permissions and
  *   limitations under the License.
  */
-
 package com.sylvanaar.idea.lua.lang.psi;
 
-import com.sylvanaar.idea.lua.LuaBundle;
 import com.sylvanaar.idea.lua.lang.InferenceCapable;
 import com.sylvanaar.idea.lua.lang.psi.expressions.LuaDeclarationExpression;
 import com.sylvanaar.idea.lua.lang.psi.resolve.ResolveUtil;
@@ -24,20 +22,20 @@ import com.sylvanaar.idea.lua.lang.psi.util.LuaPsiUtils;
 import com.sylvanaar.idea.lua.options.LuaApplicationSettings;
 import com.sylvanaar.idea.lua.util.LuaAtomicNotNullLazyValue;
 import com.sylvanaar.idea.lua.util.LuaFileUtil;
-import consulo.application.ApplicationManager;
+import consulo.application.Application;
+import consulo.application.ReadAction;
 import consulo.application.progress.*;
 import consulo.application.util.concurrent.QueueProcessor;
-import consulo.application.util.function.Computable;
-import consulo.application.util.function.Processor;
 import consulo.component.ProcessCanceledException;
-import consulo.content.ContentIterator;
 import consulo.content.base.BinariesOrderRootType;
 import consulo.language.file.FileViewProvider;
 import consulo.language.psi.AnyPsiChangeListener;
 import consulo.language.psi.PsiFile;
 import consulo.language.psi.PsiManager;
 import consulo.language.psi.scope.GlobalSearchScope;
+import consulo.localize.LocalizeValue;
 import consulo.logging.Logger;
+import consulo.lua.localize.LuaLocalize;
 import consulo.module.content.ProjectRootManager;
 import consulo.module.content.layer.orderEntry.ModuleSourceOrderEntry;
 import consulo.module.content.layer.orderEntry.OrderEntry;
@@ -54,12 +52,11 @@ import java.util.*;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 
 /**
- * Created by IntelliJ IDEA.
- * User: Jon S Akhtar
- * Date: 7/10/11
- * Time: 6:32 PM
+ * @author Jon S Akhtar
+ * @since 2011-07-10
  */
 public class LuaPsiManager {
     private static final Logger log = Logger.getInstance("Lua.LuaPsiManger");
@@ -68,12 +65,11 @@ public class LuaPsiManager {
     //            LuaPsiManager.class);
 
     private final LuaAtomicNotNullLazyValue<Future<Collection<LuaDeclarationExpression>>> filteredGlobalsCache =
-            new LuaAtomicNotNullLazyValue<Future<Collection<LuaDeclarationExpression>>>() {
+            new LuaAtomicNotNullLazyValue<>() {
                 @Nonnull
                 @Override
                 protected Future<Collection<LuaDeclarationExpression>> compute() {
-                    return ApplicationManager.getApplication()
-                            .executeOnPooledThread(new GlobalsCacheBuilder(myProject));
+                    return Application.get().executeOnPooledThread(new GlobalsCacheBuilder(myProject));
                 }
             };
 
@@ -81,17 +77,13 @@ public class LuaPsiManager {
 
     public Collection<LuaDeclarationExpression> getFilteredGlobalsCache() {
         try {
-            final Collection<LuaDeclarationExpression> cache =
-                    filteredGlobalsCache.getValue().get(1000, TimeUnit.MILLISECONDS);
+            Collection<LuaDeclarationExpression> cache = filteredGlobalsCache.getValue().get(1000, TimeUnit.MILLISECONDS);
 
             if (cache != null) {
                 return cache;
             }
         }
-        catch (InterruptedException e) {
-            log.info("exception creating globals cache", e);
-        }
-        catch (ExecutionException e) {
+        catch (InterruptedException | ExecutionException e) {
             log.info("exception creating globals cache", e);
         }
         catch (TimeoutException e) {
@@ -121,7 +113,7 @@ public class LuaPsiManager {
         filteredGlobalsCache.drop();
     }
 
-    private void init(final Project project) {
+    private void init(Project project) {
         log.debug("*** INIT ***");
         myProject.getMessageBus().connect(myProject)
                 .subscribe(AnyPsiChangeListener.class, new AnyPsiChangeListener() {
@@ -143,8 +135,8 @@ public class LuaPsiManager {
         if (!isTypeInferenceEnabled()) {
             return;
         }
-        final ProjectRootManager m = ProjectRootManager.getInstance(project);
-        final PsiManager p = PsiManager.getInstance(project);
+        ProjectRootManager m = ProjectRootManager.getInstance(project);
+        PsiManager p = PsiManager.getInstance(project);
 
         ProgressManager.getInstance().run(new MyBackgroundableInferencer(project, m, p));
     }
@@ -153,18 +145,15 @@ public class LuaPsiManager {
         if (!isTypeInferenceEnabled()) {
             return;
         }
-        final ProjectRootManager m = ProjectRootManager.getInstance(project);
-        final PsiManager p = PsiManager.getInstance(project);
+        ProjectRootManager m = ProjectRootManager.getInstance(project);
+        PsiManager p = PsiManager.getInstance(project);
 
-        ApplicationManager.getApplication().runReadAction(new Runnable() {
-            @Override
-            public void run() {
-                final PathsList pathsList = m.orderEntries().withoutSdk().withoutLibraries().sources().getPathsList();
-                final List<VirtualFile> virtualFiles = pathsList.getVirtualFiles();
+        ReadAction.run(() -> {
+            PathsList pathsList = m.orderEntries().withoutSdk().withoutLibraries().sources().getPathsList();
+            List<VirtualFile> virtualFiles = pathsList.getVirtualFiles();
 
-                for (VirtualFile file : virtualFiles) {
-                    log.debug(file.getName());
-                }
+            for (VirtualFile file : virtualFiles) {
+                log.debug(file.getName());
             }
         });
     }
@@ -200,7 +189,7 @@ public class LuaPsiManager {
     }
 
     private static boolean isTypeInferenceEnabled() {
-        if (ApplicationManager.getApplication().isUnitTestMode()) {
+        if (Application.get().isUnitTestMode()) {
             return false;
         }
         return LuaApplicationSettings.getInstance().ENABLE_TYPE_INFERENCE;
@@ -215,12 +204,8 @@ public class LuaPsiManager {
         work = new LinkedHashSet<>();
         inferenceQueueProcessor = new QueueProcessor<>(new InferenceQueue(myProject), myProject.getDisposed(), false);
 
-        StartupManager.getInstance(myProject).runWhenProjectIsInitialized(new Runnable() {
-            @Override
-            public void run() {
-                DumbService.getInstance(myProject).runWhenSmart(new InitRunnable());
-            }
-        });
+        StartupManager.getInstance(myProject)
+            .runWhenProjectIsInitialized(() -> DumbService.getInstance(myProject).runWhenSmart(new InitRunnable()));
     }
 
     static class GlobalsCacheBuilder implements Callable<Collection<LuaDeclarationExpression>> {
@@ -233,14 +218,7 @@ public class LuaPsiManager {
         @Override
         public Collection<LuaDeclarationExpression> call() throws Exception {
             DumbService.getInstance(project).waitForSmartMode();
-            return ApplicationManager.getApplication()
-                    .runReadAction(new Computable<Collection<LuaDeclarationExpression>>() {
-
-                        @Override
-                        public Collection<LuaDeclarationExpression> compute() {
-                            return ResolveUtil.getFilteredGlobals(project, (GlobalSearchScope) ProjectScopes.getAllScope(project));
-                        }
-                    });
+            return ReadAction.compute(() -> ResolveUtil.getFilteredGlobals(project, (GlobalSearchScope) ProjectScopes.getAllScope(project)));
         }
     }
 
@@ -254,7 +232,7 @@ public class LuaPsiManager {
         }
 
         @Override
-        public void accept(final InferenceCapable element) {
+        public void accept(InferenceCapable element) {
             ProgressManager.checkCanceled();
 
             if (project.isDisposed()) {
@@ -265,44 +243,41 @@ public class LuaPsiManager {
                 DumbService.getInstance(project).waitForSmartMode();
             }
 
-            ApplicationManager.getApplication().runReadAction(new Runnable() {
-                @Override
-                public void run() {
-                    try {
-                        if (!element.isValid()) {
-                            log.debug("invalid element ");
-                            return;
-                        }
-
-                        if (LuaPsiUtils.hasDirectChildErrorElements(element)) {
-                            log.debug("error in element " + element);
-                            return;
-                        }
-                        log.debug("inference: " + element.toString());
-
-
-                        element.inferTypes();
-                    }
-                    catch (ProcessCanceledException e) {
-                        log.debug("Error Process Cancelled");
-                    }
-                    finally {
-                        synchronized (work) {
-                            if (element instanceof LuaPsiFile) {
-                                fileCount.decrementAndGet();
-                            }
-                            work.remove(element);
-                        }
+            ReadAction.run(() -> {
+                try {
+                    if (!element.isValid()) {
+                        log.debug("invalid element ");
+                        return;
                     }
 
+                    if (LuaPsiUtils.hasDirectChildErrorElements(element)) {
+                        log.debug("error in element " + element);
+                        return;
+                    }
+                    log.debug("inference: " + element.toString());
+
+
+                    element.inferTypes();
                 }
+                catch (ProcessCanceledException e) {
+                    log.debug("Error Process Cancelled");
+                }
+                finally {
+                    synchronized (work) {
+                        if (element instanceof LuaPsiFile) {
+                            fileCount.decrementAndGet();
+                        }
+                        work.remove(element);
+                    }
+                }
+
             });
         }
     }
 
     private AtomicInteger fileCount = new AtomicInteger(0);
 
-    private class OrderEntryProcessor implements Processor<OrderEntry> {
+    private class OrderEntryProcessor implements Predicate<OrderEntry> {
         private final PsiManager p;
         private final ProgressIndicator indicator;
 
@@ -316,15 +291,15 @@ public class LuaPsiManager {
         }
 
         @Override
-        public boolean process(OrderEntry orderEntry) {
+        public boolean test(OrderEntry orderEntry) {
             log.debug("process " + orderEntry.getPresentableName());
-            final List<InferenceCapable> files = new ArrayList<>();
-            for (final VirtualFile f : orderEntry.getFiles(BinariesOrderRootType.ID)) {
+            List<InferenceCapable> files = new ArrayList<>();
+            for (VirtualFile f : orderEntry.getFiles(BinariesOrderRootType.ID)) {
                 log.debug("process class " + f.getName());
                 processRoot(files, f);
             }
-            if (orderEntry instanceof ModuleSourceOrderEntry) {
-                for (final VirtualFile f : ((ModuleSourceOrderEntry) orderEntry).getRootModel().getContentRoots()) {
+            if (orderEntry instanceof ModuleSourceOrderEntry moduleSource) {
+                for (VirtualFile f : moduleSource.getRootModel().getContentRoots()) {
                     log.debug("process source" + f.getName());
                     processRoot(files, f);
                 }
@@ -336,35 +311,32 @@ public class LuaPsiManager {
             return true;
         }
 
-        private void processRoot(final List<InferenceCapable> files, VirtualFile f) {
-            LuaFileUtil.iterateLuaFilesRecursively(f, new ContentIterator() {
-                @Override
-                public boolean processFile(VirtualFile fileOrDir) {
-                    ProgressManager.checkCanceled();
+        private void processRoot(List<InferenceCapable> files, VirtualFile f) {
+            LuaFileUtil.iterateLuaFilesRecursively(f, fileOrDir -> {
+                ProgressManager.checkCanceled();
 
-                    log.debug("process " + fileOrDir.getName());
-                    if (fileOrDir.isDirectory()) {
-                        return true;
-                    }
-
-                    indicator.setText2(fileOrDir.getPresentableName());
-                    final FileViewProvider viewProvider = p.findViewProvider(fileOrDir);
-                    if (viewProvider == null) {
-                        return true;
-                    }
-
-                    final PsiFile psiFile = viewProvider.getPsi(viewProvider.getBaseLanguage());
-                    if (!(psiFile instanceof InferenceCapable)) {
-                        return true;
-                    }
-
-                    indicator.setText2(fileOrDir.getName());
-                    log.debug("forcing inference for: " + fileOrDir.getName());
-
-                    files.add((InferenceCapable) psiFile);
-
+                log.debug("process " + fileOrDir.getName());
+                if (fileOrDir.isDirectory()) {
                     return true;
                 }
+
+                indicator.setText2(fileOrDir.getPresentableName());
+                FileViewProvider viewProvider = p.findViewProvider(fileOrDir);
+                if (viewProvider == null) {
+                    return true;
+                }
+
+                PsiFile psiFile = viewProvider.getPsi(viewProvider.getBaseLanguage());
+                if (!(psiFile instanceof InferenceCapable inferenceCapable)) {
+                    return true;
+                }
+
+                indicator.setText2(fileOrDir.getName());
+                log.debug("forcing inference for: " + fileOrDir.getName());
+
+                files.add(inferenceCapable);
+
+                return true;
             });
         }
     }
@@ -372,7 +344,7 @@ public class LuaPsiManager {
     private class InitRunnable implements Runnable {
         @Override
         public void run() {
-            final DumbService dumbService = DumbService.getInstance(myProject);
+            DumbService dumbService = DumbService.getInstance(myProject);
             if (dumbService.isDumb()) {
                 dumbService.runWhenSmart(new InitRunnable());
             }
@@ -383,30 +355,25 @@ public class LuaPsiManager {
     }
 
     private class MyBackgroundableInferencer extends Task.Backgroundable {
-
         private final ProjectRootManager m;
         private final PsiManager p;
 
         public MyBackgroundableInferencer(Project project, ProjectRootManager m, PsiManager p) {
-            super(project, LuaBundle.message("inferrencer.first.run"), true, PerformInBackgroundOption.DEAF);
+            super(project, LuaLocalize.inferrencerFirstRun(), true, PerformInBackgroundOption.DEAF);
             this.m = m;
             this.p = p;
         }
 
         @Override
-        public void run(@Nonnull final ProgressIndicator indicator) {
-            ApplicationManager.getApplication().runReadAction(new Runnable() {
-                @Override
-                public void run() {
-                    indicator.setText(LuaBundle.message("inferrencer.finding.files"));
-                    m.orderEntries().forEach(new OrderEntryProcessor(p, indicator));
-                    indicator.setText2("");
-                    indicator.setText(LuaBundle.message("inferrencer.working"));
-                }
+        public void run(@Nonnull ProgressIndicator indicator) {
+            ReadAction.run(() -> {
+                indicator.setText(LuaLocalize.inferrencerFindingFiles());
+                m.orderEntries().forEach(new OrderEntryProcessor(p, indicator));
+                indicator.setText2(LocalizeValue.empty());
+                indicator.setText(LuaLocalize.inferrencerWorking());
             });
 
-            final double max = fileCount.get();
-
+            double max = fileCount.get();
 
             while (!inferenceQueueProcessor.isEmpty()) {
                 try {
