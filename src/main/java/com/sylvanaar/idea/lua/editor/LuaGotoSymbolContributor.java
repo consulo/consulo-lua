@@ -20,7 +20,6 @@ import com.sylvanaar.idea.lua.lang.psi.expressions.LuaDeclarationExpression;
 import com.sylvanaar.idea.lua.lang.psi.resolve.ResolveUtil;
 import consulo.annotation.access.RequiredReadAction;
 import consulo.annotation.component.ExtensionImpl;
-import consulo.application.util.function.Processor;
 import consulo.content.scope.SearchScope;
 import consulo.ide.navigation.GotoSymbolContributor;
 import consulo.language.icon.IconDescriptorUpdaters;
@@ -35,6 +34,7 @@ import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
 
 import java.util.Collection;
+import java.util.function.Predicate;
 
 /**
  * @author Jon S Akhtar
@@ -43,13 +43,13 @@ import java.util.Collection;
 @ExtensionImpl
 public class LuaGotoSymbolContributor implements GotoSymbolContributor {
     @Override
-    public void processNames(@Nonnull Processor<String> processor, @Nonnull SearchScope searchScope, @Nullable IdFilter idFilter) {
+    public void processNames(@Nonnull Predicate<String> processor, @Nonnull SearchScope searchScope, @Nullable IdFilter idFilter) {
         ProjectAwareFileFilter fileFilter = (ProjectAwareFileFilter) searchScope;
 
         Collection<LuaDeclarationExpression> globals = LuaPsiManager.getInstance(fileFilter.getProject()).getFilteredGlobalsCache();
 
         for (LuaDeclarationExpression global : globals) {
-            processor.process(global.getDefinedName());
+            processor.test(global.getDefinedName());
         }
     }
 
@@ -57,7 +57,7 @@ public class LuaGotoSymbolContributor implements GotoSymbolContributor {
     @RequiredReadAction
     public void processElementsWithName(
         @Nonnull String s,
-        @Nonnull Processor<NavigationItem> processor,
+        @Nonnull Predicate<NavigationItem> processor,
         @Nonnull FindSymbolParameters findSymbolParameters
     ) {
         boolean includeNonProjectItems = findSymbolParameters.isSearchInLibraries();
@@ -73,7 +73,7 @@ public class LuaGotoSymbolContributor implements GotoSymbolContributor {
             }
 
             if (global.getDefinedName().startsWith(s)) {
-                processor.process(new BaseNavigationItem(
+                processor.test(new BaseNavigationItem(
                     global,
                     LocalizeValue.of(global.getDefinedName()),
                     IconDescriptorUpdaters.getIcon(global, 0)

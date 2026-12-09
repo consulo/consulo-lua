@@ -13,12 +13,11 @@
  *   See the License for the specific language governing permissions and
  *   limitations under the License.
  */
-
 package com.sylvanaar.idea.lua.editor.inspections;
 
 import com.sylvanaar.idea.lua.lang.psi.statements.LuaStatementElement;
-import consulo.application.ApplicationManager;
-import consulo.application.util.function.Computable;
+import consulo.annotation.access.RequiredReadAction;
+import consulo.application.ReadAction;
 import consulo.language.editor.inspection.CustomSuppressableInspectionTool;
 import consulo.language.editor.inspection.LocalInspectionTool;
 import consulo.language.editor.inspection.SuppressionUtil;
@@ -28,21 +27,15 @@ import consulo.language.psi.PsiElement;
 import consulo.localize.LocalizeValue;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
-import org.jetbrains.annotations.Nls;
-import org.jetbrains.annotations.NonNls;
 
 import java.util.regex.Pattern;
 
 /**
- * Created by IntelliJ IDEA.
- * User: Jon S Akhtar
- * Date: Jun 12, 2010
- * Time: 7:28:23 AM
+ * @author Jon S Akhtar
+ * @since 2010-06-12
  */
-public abstract class AbstractInspection extends LocalInspectionTool implements CustomSuppressableInspectionTool
-{
+public abstract class AbstractInspection extends LocalInspectionTool implements CustomSuppressableInspectionTool {
     private static final SuppressIntentionAction[] EMPTY_ARRAY = new SuppressIntentionAction[0];
-
 
     protected static final LocalizeValue ASSIGNMENT_ISSUES = LocalizeValue.localizeTODO("Assignment issues");
     protected static final LocalizeValue CONFUSING_CODE_CONSTRUCTS = LocalizeValue.localizeTODO("Potentially confusing code constructs");
@@ -55,8 +48,8 @@ public abstract class AbstractInspection extends LocalInspectionTool implements 
     protected static final LocalizeValue VALIDITY_ISSUES = LocalizeValue.localizeTODO("Validity issues");
     protected static final LocalizeValue DATA_FLOW = LocalizeValue.localizeTODO("Data Flow Issues");
     protected static final LocalizeValue ANNOTATIONS_ISSUES = LocalizeValue.localizeTODO("Annotations verifying");
-    
-    private static Pattern SUPPRESS_IN_LINE_COMMENT_PATTERN = Pattern.compile("--" + SuppressionUtil.COMMON_SUPPRESS_REGEXP);;
+
+    private static Pattern SUPPRESS_IN_LINE_COMMENT_PATTERN = Pattern.compile("--" + SuppressionUtil.COMMON_SUPPRESS_REGEXP);
 
     @Nonnull
     @Override
@@ -69,16 +62,15 @@ public abstract class AbstractInspection extends LocalInspectionTool implements 
     @Nonnull
     public String getShortName() {
         if (m_shortName == null) {
-            final Class<? extends AbstractInspection> aClass = getClass();
-            @NonNls final String name = aClass.getName();
-            return name.substring(name.lastIndexOf((int) '.') + 1,
-                    name.length() - "Inspection".length());
+            Class<? extends AbstractInspection> aClass = getClass();
+            String name = aClass.getName();
+            return name.substring(name.lastIndexOf((int) '.') + 1, name.length() - "Inspection".length());
         }
         return m_shortName;
     }
 
 
-//  @Nullable BaseInspectionVisitor buildLuaVisitor(@NotNull ProblemsHolder problemsHolder, boolean onTheFly) {
+    //  @Nullable BaseInspectionVisitor buildLuaVisitor(@NotNull ProblemsHolder problemsHolder, boolean onTheFly) {
 //    final BaseInspectionVisitor visitor = buildVisitor();
 //    visitor.setProblemsHolder(problemsHolder);
 //    visitor.setOnTheFly(onTheFly);
@@ -92,47 +84,48 @@ public abstract class AbstractInspection extends LocalInspectionTool implements 
     }
 
     @Nonnull
+    @Override
     public HighlightDisplayLevel getDefaultLevel() {
         return HighlightDisplayLevel.WEAK_WARNING;
     }
 
+    @Override
     public boolean isSuppressedFor(PsiElement element) {
-        return  getElementToolSuppressedIn(element, getShortName()) != null;
+        return getElementToolSuppressedIn(element, getShortName()) != null;
     }
 
+    @Override
     public SuppressIntentionAction[] getSuppressActions(@Nullable PsiElement element) {
-       return new SuppressIntentionAction[]
-       {
-          //TODO [VISTALL] new SuppressByCommentFix(HighlightDisplayKey.find(getShortName()), LuaStatementElement.class)
-       };
+        return new SuppressIntentionAction[]
+            {
+                //TODO [VISTALL] new SuppressByCommentFix(HighlightDisplayKey.find(getShortName()), LuaStatementElement.class)
+            };
     }
 
-  @Nullable
-  public static PsiElement getStatementToolSuppressedIn(final PsiElement place,
-                                                        final String toolId,
-                                                        final Class<? extends PsiElement> statementClass) {
-    return SuppressionUtil.getStatementToolSuppressedIn(place, toolId, statementClass,
-            SUPPRESS_IN_LINE_COMMENT_PATTERN);
-  }
+    @Nullable
+    @RequiredReadAction
+    public static PsiElement getStatementToolSuppressedIn(
+        PsiElement place,
+        String toolId,
+        Class<? extends PsiElement> statementClass
+    ) {
+        return SuppressionUtil.getStatementToolSuppressedIn(place, toolId, statementClass, SUPPRESS_IN_LINE_COMMENT_PATTERN);
+    }
 
-  @Nullable
-  public PsiElement getElementToolSuppressedIn(@Nonnull final PsiElement place, final String toolId) {
-    return ApplicationManager.getApplication().runReadAction(new Computable<PsiElement>() {
-      @Nullable
-      public PsiElement compute() {
-        final PsiElement statement = getStatementToolSuppressedIn(place, toolId, LuaStatementElement.class);
-        if (statement != null) {
-          return statement;
-        }
+    @Nullable
+    public PsiElement getElementToolSuppressedIn(@Nonnull PsiElement place, String toolId) {
+        return ReadAction.compute(() -> {
+            PsiElement statement = getStatementToolSuppressedIn(place, toolId, LuaStatementElement.class);
+            if (statement != null) {
+                return statement;
+            }
 
-        return null;
-      }
-    });
-  }
+            return null;
+        });
+    }
 
-
-    @Nls
     @Nonnull
+    @Override
     public LocalizeValue getGroupDisplayName() {
         return LocalizeValue.localizeTODO("Lua");
     }
@@ -145,15 +138,14 @@ public abstract class AbstractInspection extends LocalInspectionTool implements 
 //    protected boolean buildQuickFixesOnlyForOnTheFlyErrors() {
 //        return false;
 //    }
-//
+
     @Nullable
     protected LuaFix buildFix(PsiElement location) {
         return null;
     }
-//
+
 //    @Nullable
 //    protected LuaFix[] buildFixes(PsiElement location) {
 //        return null;
 //    }
-    
 }
