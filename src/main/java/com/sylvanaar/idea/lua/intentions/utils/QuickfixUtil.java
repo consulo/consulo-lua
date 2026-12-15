@@ -15,6 +15,7 @@
  */
 package com.sylvanaar.idea.lua.intentions.utils;
 
+import java.util.concurrent.CompletableFuture;
 import consulo.codeEditor.Editor;
 import consulo.document.util.TextRange;
 import consulo.fileEditor.FileEditorManager;
@@ -77,14 +78,14 @@ public class QuickfixUtil {
         return !operationStatus.hasReadonlyFiles();
     }
 
-    public static Editor positionCursor(@Nonnull Project project, @Nonnull PsiFile targetFile, @Nonnull PsiElement element) {
+    public static CompletableFuture<Editor> positionCursorAsync(@Nonnull Project project, @Nonnull PsiFile targetFile, @Nonnull PsiElement element) {
         TextRange range = element.getTextRange();
         int textOffset = range.getStartOffset();
 
         VirtualFile vFile = targetFile.getVirtualFile();
         assert vFile != null;
         OpenFileDescriptor descriptor = OpenFileDescriptorFactory.getInstance(project).builder(vFile).offset(textOffset).build();
-        return FileEditorManager.getInstance(project).openTextEditor(descriptor, true);
+        return FileEditorManager.getInstance(project).openTextEditorAsync(descriptor, true);
     }
 
 //  public static String[] getMethodArgumentsNames(Project project, PsiType[] types) {

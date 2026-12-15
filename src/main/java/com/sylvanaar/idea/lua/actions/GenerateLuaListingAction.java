@@ -157,8 +157,8 @@ public class GenerateLuaListingAction extends AnAction implements AnActionWithSy
         
         OpenFileDescriptor fileDesc = OpenFileDescriptorFactory.getInstance(project).builder(virtualFile1).build();
 
-        FileEditorManager.getInstance(project).openTextEditor(fileDesc, false);
+        FileEditorManager.getInstance(project).openTextEditorAsync(fileDesc, false);
 
-        view.selectElement(created);
+        view.selectElement(created, null);
     }
 }

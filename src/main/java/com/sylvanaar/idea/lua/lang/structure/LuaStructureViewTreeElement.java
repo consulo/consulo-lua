@@ -16,6 +16,11 @@
 
 package com.sylvanaar.idea.lua.lang.structure;
 
+import consulo.annotation.access.RequiredReadAction;
+import consulo.util.concurrent.coroutine.Coroutine;
+import consulo.navigation.NavigationResult;
+import consulo.navigation.NavigationRequest;
+import consulo.navigation.NavigateOptions;
 import consulo.language.psi.PsiElement;
 import consulo.fileEditor.structureView.StructureViewTreeElement;
 import consulo.navigation.Navigatable;
@@ -55,15 +60,15 @@ public abstract class LuaStructureViewTreeElement implements StructureViewTreeEl
     return myElement != null ? myElement.hashCode() : 0;
   }
 
-  public void navigate(boolean b) {
-    ((Navigatable) myElement).navigate(b);
+  @Override
+  public Coroutine<NavigationRequest, NavigationResult> navigateAsync() {
+    return ((Navigatable) myElement).navigateAsync();
   }
 
-  public boolean canNavigate() {
-    return ((Navigatable) myElement).canNavigate();
+  @Override
+  @RequiredReadAction
+  public NavigateOptions calcNavigateOptions() {
+    return ((Navigatable) myElement).calcNavigateOptions();
   }
 
-  public boolean canNavigateToSource() {
-    return ((Navigatable) myElement).canNavigateToSource();
-  }
 }
