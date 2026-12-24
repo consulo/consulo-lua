@@ -26,8 +26,6 @@ import consulo.language.util.IncorrectOperationException;
 import consulo.localize.LocalizeValue;
 import consulo.logging.Logger;
 import consulo.project.Project;
-import consulo.virtualFileSystem.ReadonlyStatusHandler;
-import consulo.virtualFileSystem.VirtualFile;
 import jakarta.annotation.Nonnull;
 
 /**
@@ -61,9 +59,6 @@ public abstract class LuaFix implements LocalQuickFix {
       if (problemElement == null || !problemElement.isValid()) {
         return;
       }
-      if (isQuickFixOnReadOnlyFile(problemElement)) {
-        return;
-      }
       try {
         doFix(project, descriptor);
       } catch (IncorrectOperationException e) {
@@ -76,25 +71,4 @@ public abstract class LuaFix implements LocalQuickFix {
 
     protected abstract void doFix(Project project, ProblemDescriptor descriptor)
         throws IncorrectOperationException;
-
-    private static boolean isQuickFixOnReadOnlyFile(PsiElement problemElement) {
-      final PsiFile containingPsiFile = problemElement.getContainingFile();
-      if (containingPsiFile == null) {
-        return false;
-      }
-      final VirtualFile virtualFile = containingPsiFile.getVirtualFile();
-     
-      final Project project = problemElement.getProject();
-      final ReadonlyStatusHandler handler = ReadonlyStatusHandler.getInstance(project);
-        final ReadonlyStatusHandler.OperationStatus status;
-        if (virtualFile != null) {
-            status = handler.ensureFilesWritable(virtualFile);
-            return status.hasReadonlyFiles();
-        }
-
-        return false;
-    }
-
-
-
 }

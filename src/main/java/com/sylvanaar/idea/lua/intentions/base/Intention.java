@@ -17,7 +17,6 @@ package com.sylvanaar.idea.lua.intentions.base;
 
 import com.sylvanaar.idea.lua.intentions.LuaIntentionsBundle;
 import com.sylvanaar.idea.lua.intentions.utils.BoolUtils;
-import com.sylvanaar.idea.lua.intentions.utils.QuickfixUtil;
 import com.sylvanaar.idea.lua.lang.psi.LuaPsiElementFactory;
 import com.sylvanaar.idea.lua.lang.psi.expressions.LuaExpression;
 import consulo.codeEditor.CaretModel;
@@ -32,6 +31,7 @@ import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
 
 public abstract class Intention implements IntentionAction {
+  @SafeFieldForPreview
   private final PsiElementPredicate predicate;
 
   /**
@@ -44,9 +44,6 @@ public abstract class Intention implements IntentionAction {
 
   public void invoke(@Nonnull Project project, Editor editor, PsiFile file)
       throws IncorrectOperationException {
-    if (!QuickfixUtil.ensureFileWritable(project, file)) {
-      return;
-    }
     final PsiElement element = findMatchingElement(file, editor);
     if (element == null) {
       return;
