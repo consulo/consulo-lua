@@ -23,6 +23,7 @@ import consulo.language.psi.OuterLanguageElement;
 import consulo.language.psi.PsiElement;
 import consulo.language.psi.PsiFile;
 import com.sylvanaar.idea.lua.LuaFileType;
+import com.sylvanaar.idea.lua.lang.LuaLanguage;
 import com.sylvanaar.idea.lua.lang.formatter.processors.LuaIndentProcessor;
 import com.sylvanaar.idea.lua.lang.parser.LuaElementTypes;
 import com.sylvanaar.idea.lua.lang.psi.LuaPsiFileBase;
@@ -121,7 +122,8 @@ public class LuaBlockGenerator implements LuaElementTypes {
      */
     private static List<Block> generateForBinaryExpr(final ASTNode node, Wrap myWrap, CodeStyleSettings mySettings) {
         final ArrayList<Block> subBlocks = new ArrayList<Block>();
-        Alignment alignment = mySettings.ALIGN_MULTILINE_BINARY_OPERATION ? Alignment.createAlignment() : null;
+        CommonCodeStyleSettings luaSettings = mySettings.getCommonSettings(LuaLanguage.INSTANCE);
+        Alignment alignment = luaSettings.ALIGN_MULTILINE_BINARY_OPERATION ? Alignment.createAlignment() : null;
         LuaBinaryExpression myExpr = (LuaBinaryExpression) node.getPsi();
         ASTNode[] children = node.getChildren(null);
         if (myExpr.getLeftExpression() instanceof LuaBinaryExpression) {

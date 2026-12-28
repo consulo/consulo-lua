@@ -24,7 +24,6 @@ module consulo.lua {
     requires consulo.language.api;
     requires consulo.language.impl;
     requires consulo.language.code.style.api;
-    requires consulo.language.code.style.ui.api;
     requires consulo.language.copyright.api;
     requires consulo.language.editor.api;
     requires consulo.language.editor.refactoring.api;
