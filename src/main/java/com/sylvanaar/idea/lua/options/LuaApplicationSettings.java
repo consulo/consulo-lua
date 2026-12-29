@@ -16,11 +16,15 @@
 
 package com.sylvanaar.idea.lua.options;
 
+import consulo.annotation.component.ComponentScope;
+import consulo.annotation.component.ServiceAPI;
+import consulo.annotation.component.ServiceImpl;
 import consulo.component.persist.PersistentStateComponent;
 import consulo.component.persist.State;
 import consulo.component.persist.Storage;
 import consulo.ide.ServiceManager;
 import consulo.util.xml.serializer.XmlSerializerUtil;
+import jakarta.inject.Singleton;
 
 /**
  * Created by IntelliJ IDEA.
@@ -29,6 +33,9 @@ import consulo.util.xml.serializer.XmlSerializerUtil;
  * Time: 5:33:53 PM
  */
 
+@Singleton
+@ServiceAPI(ComponentScope.APPLICATION)
+@ServiceImpl
 @State(name = "LuaApplicationSettings", storages = @Storage("lua.xml"))
 public class LuaApplicationSettings implements PersistentStateComponent<LuaApplicationSettings>
 {

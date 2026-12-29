@@ -58,5 +58,6 @@ module consulo.lua {
     requires jakarta.annotation;
     requires jsyntaxpane;
 
+    opens com.sylvanaar.idea.lua.options to consulo.util.xml.serializer;
     opens com.sylvanaar.idea.lua.run to consulo.util.xml.serializer, consulo.execution.api;
 }

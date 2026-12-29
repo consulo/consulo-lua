@@ -16,110 +16,80 @@
 
 package com.sylvanaar.idea.lua.options;
 
-import consulo.configurable.BaseConfigurable;
-import consulo.configurable.Configurable;
+import consulo.annotation.component.ExtensionImpl;
+import consulo.configurable.ApplicationConfigurable;
+import consulo.configurable.SimpleConfigurableByProperties;
+import consulo.configurable.StandardConfigurableIds;
 import consulo.disposer.Disposable;
 import consulo.language.psi.PsiManager;
 import consulo.localize.LocalizeValue;
+import consulo.lua.localize.LuaLocalize;
 import consulo.project.Project;
 import consulo.project.ProjectManager;
+import consulo.ui.CheckBox;
 import consulo.ui.Component;
-import consulo.ui.ex.awtUnsafe.TargetAWT;
-import org.jetbrains.annotations.Nls;
-
-import javax.swing.*;
+import consulo.ui.annotation.RequiredUIAccess;
+import consulo.ui.layout.VerticalLayout;
+import jakarta.inject.Inject;
+import jakarta.inject.Provider;
 
 /**
- * Created by IntelliJ IDEA.
- * User: Jon S Akhtar
- * Date: Apr 20, 2010
- * Time: 7:08:52 PM
+ * @author Jon S Akhtar
+ * @since 2010-04-20
  */
-public class LuaOptionsPanel extends BaseConfigurable implements Configurable
-{
-	public LuaOptionsPanel()
-	{
-		addAdditionalCompletionsCheckBox.addActionListener(e -> setModified(isModified(LuaApplicationSettings.getInstance())));
-		enableTypeInference.addActionListener(e -> setModified(isModified(LuaApplicationSettings.getInstance())));
-	}
+@ExtensionImpl
+public class LuaOptionsPanel extends SimpleConfigurableByProperties implements ApplicationConfigurable {
+    private final Provider<LuaApplicationSettings> mySettings;
+    private final Provider<ProjectManager> myProjectManager;
 
-	JPanel getMainPanel()
-	{
-		return mainPanel;
-	}
+    @Inject
+    public LuaOptionsPanel(Provider<LuaApplicationSettings> settings, Provider<ProjectManager> projectManager) {
+        mySettings = settings;
+        myProjectManager = projectManager;
+    }
 
-	private JPanel mainPanel;
-	private JCheckBox addAdditionalCompletionsCheckBox;
-	private JCheckBox enableTypeInference;
+    @Override
+    public String getId() {
+        return "lua";
+    }
 
-	@Override
-	public Component createUIComponent(Disposable parentDisposable)
-	{
-		setData(LuaApplicationSettings.getInstance());
-		return TargetAWT.wrap(getMainPanel());
-	}
+    @Override
+    public String getParentId() {
+        return StandardConfigurableIds.EDITOR_GROUP;
+    }
 
-	public void apply()
-	{
-		getData(LuaApplicationSettings.getInstance());
-		setModified(false);
-	}
+    @Override
+    public LocalizeValue getDisplayName() {
+        return LuaLocalize.optionsDisplayName();
+    }
 
-	public void reset()
-	{
-		setData(LuaApplicationSettings.getInstance());
-	}
+    @Override
+    @RequiredUIAccess
+    protected Component createLayout(PropertyBuilder propertyBuilder, Disposable uiDisposable) {
+        LuaApplicationSettings settings = mySettings.get();
 
-	@Override
-	public void disposeUIResources()
-	{
+        VerticalLayout layout = VerticalLayout.create();
 
-	}
+        CheckBox additionalCompletions = CheckBox.create(LuaLocalize.optionsAdditionalCompletions());
+        propertyBuilder.add(
+            additionalCompletions,
+            () -> settings.INCLUDE_ALL_FIELDS_IN_COMPLETIONS,
+            value -> settings.INCLUDE_ALL_FIELDS_IN_COMPLETIONS = value
+        );
+        layout.add(additionalCompletions);
 
-	@Nls
-	@Override
-	public LocalizeValue getDisplayName()
-	{
-		return LocalizeValue.localizeTODO("Lua");
-	}
+        CheckBox typeInference = CheckBox.create(LuaLocalize.optionsEnableTypeInference());
+        propertyBuilder.add(typeInference, () -> settings.ENABLE_TYPE_INFERENCE, value -> settings.ENABLE_TYPE_INFERENCE = value);
+        layout.add(typeInference);
 
-	@Override
-	public String getHelpTopic()
-	{
-		return null;
-	}
+        return layout;
+    }
 
-	public void setData(LuaApplicationSettings data)
-	{
-		addAdditionalCompletionsCheckBox.setSelected(data.INCLUDE_ALL_FIELDS_IN_COMPLETIONS);
-		enableTypeInference.setSelected(data.ENABLE_TYPE_INFERENCE);
-	}
-
-	public void getData(LuaApplicationSettings data)
-	{
-
-		data.INCLUDE_ALL_FIELDS_IN_COMPLETIONS = addAdditionalCompletionsCheckBox.isSelected();
-		data.ENABLE_TYPE_INFERENCE = enableTypeInference.isSelected();
-		if(data.ENABLE_TYPE_INFERENCE)
-		{
-			for(Project project : ProjectManager.getInstance().getOpenProjects())
-			{
-				PsiManager.getInstance(project).dropResolveCaches();
-			}
-		}
-	}
-
-	public boolean isModified(LuaApplicationSettings data)
-	{
-		if(addAdditionalCompletionsCheckBox.isSelected() != data.INCLUDE_ALL_FIELDS_IN_COMPLETIONS)
-		{
-			return true;
-		}
-		if(enableTypeInference.isSelected() != data.ENABLE_TYPE_INFERENCE)
-		{
-			return true;
-		}
-
-		return false;
-	}
+    @Override
+    protected void afterApply() {
+        // the resolve results depend on the type inference
+        for (Project project : myProjectManager.get().getOpenProjects()) {
+            PsiManager.getInstance(project).dropResolveCaches();
+        }
+    }
 }

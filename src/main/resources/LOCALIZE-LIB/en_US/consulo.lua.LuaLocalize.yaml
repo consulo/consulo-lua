@@ -104,6 +104,12 @@ moduletype.description:
   text: Provides facilities for developing <strong>Lua</strong> applications.
 moduletype.name:
   text: Lua Module
+options.additional.completions:
+  text: Add additional completions
+options.display.name:
+  text: Lua
+options.enable.type.inference:
+  text: Enable Type Inference
 sdk.chooser.luabinaries.prompt:
   text: Specify the Lua binaries directory
 sdk.chooser.select.sdk.prompt:

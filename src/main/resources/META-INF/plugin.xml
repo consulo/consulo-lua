@@ -49,12 +49,6 @@
 	<extensions defaultExtensionNs="com.intellij">
 
 
-		<!-- Application Configuration -->
-		<applicationConfigurable id="lua" displayName="Lua" parentId="editor" instance="com.sylvanaar.idea.lua.options.LuaOptionsPanel"/>
-		<applicationService serviceImplementation="com.sylvanaar.idea.lua.options.LuaApplicationSettings"/>
-
-
-
 		<additionalTextAttributes scheme="Default" file="colorSchemes/LuaLangDefault.xml"/>
 
 
