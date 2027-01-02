@@ -21,7 +21,8 @@ import com.sylvanaar.idea.lua.lang.psi.LuaPsiElementFactory;
 import com.sylvanaar.idea.lua.lang.psi.expressions.LuaExpression;
 import consulo.codeEditor.CaretModel;
 import consulo.codeEditor.Editor;
-import consulo.language.editor.intention.IntentionAction;
+import consulo.language.editor.inspection.LocalQuickFix;
+import consulo.language.editor.inspection.ProblemDescriptor;
 import consulo.language.psi.PsiElement;
 import consulo.language.psi.PsiFile;
 import consulo.language.util.IncorrectOperationException;
@@ -30,7 +31,7 @@ import consulo.project.Project;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
 
-public abstract class Intention implements IntentionAction {
+public abstract class Intention implements LocalQuickFix {
   @SafeFieldForPreview
   private final PsiElementPredicate predicate;
 
@@ -42,8 +43,9 @@ public abstract class Intention implements IntentionAction {
     predicate = getElementPredicate();
   }
 
-  public void invoke(@Nonnull Project project, Editor editor, PsiFile file)
-      throws IncorrectOperationException {
+  public void applyFix(Project project, ProblemDescriptor descriptor) {
+    Editor editor = descriptor.getEditor();
+    PsiFile file = descriptor.getFile();
     final PsiElement element = findMatchingElement(file, editor);
     if (element == null) {
       return;
@@ -104,7 +106,9 @@ public abstract class Intention implements IntentionAction {
     return element instanceof PsiFile;
   }
 
-  public boolean isAvailable(@Nonnull Project project, Editor editor, PsiFile file) {
+  public boolean isAvailable(ProblemDescriptor descriptor) {
+    Editor editor = descriptor.getEditor();
+    PsiFile file = descriptor.getFile();
     return findMatchingElement(file, editor) != null;
   }
 
@@ -130,7 +134,7 @@ public abstract class Intention implements IntentionAction {
   }
 
   @Nonnull
-  public LocalizeValue getText() {
+  public LocalizeValue getName() {
     return LocalizeValue.localizeTODO(LuaIntentionsBundle.message(getPrefix() + ".name"));
   }
 

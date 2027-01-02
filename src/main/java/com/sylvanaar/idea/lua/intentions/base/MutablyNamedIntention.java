@@ -16,10 +16,10 @@
 package com.sylvanaar.idea.lua.intentions.base;
 
 import consulo.codeEditor.Editor;
+import consulo.language.editor.inspection.ProblemDescriptor;
 import consulo.language.psi.PsiElement;
 import consulo.language.psi.PsiFile;
 import consulo.localize.LocalizeValue;
-import consulo.project.Project;
 import jakarta.annotation.Nonnull;
 
 public abstract class MutablyNamedIntention extends Intention {
@@ -28,11 +28,13 @@ public abstract class MutablyNamedIntention extends Intention {
   protected abstract String getTextForElement(PsiElement element);
 
   @Nonnull
-  public LocalizeValue getText() {
+  public LocalizeValue getName() {
     return LocalizeValue.ofNullable(text);
   }
 
-  public boolean isAvailable(@Nonnull Project project, Editor editor, PsiFile file) {
+  public boolean isAvailable(ProblemDescriptor descriptor) {
+    Editor editor = descriptor.getEditor();
+    PsiFile file = descriptor.getFile();
     final PsiElement element = findMatchingElement(file, editor);
     if (element != null) {
       text = getTextForElement(element);
